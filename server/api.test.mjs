@@ -149,6 +149,38 @@ describe('Finance REST API + SQLite', () => {
     assert.deepEqual(dec.balances, { checking: 30000, investments: 100000 });
   });
 
+  it('updating December net worth preserves November snapshot independently', async () => {
+    await fetch(`${baseUrl}/api/net-worth/2026-11`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        buckets: [
+          { id: 'checking', name: 'עובר ושב', color: '#3b82f6' },
+          { id: 'investments', name: 'תיק השקעות', color: '#6366f1' },
+        ],
+        balances: { checking: 20000, investments: 80000 },
+      }),
+    });
+
+    await fetch(`${baseUrl}/api/net-worth/2026-12`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        buckets: [
+          { id: 'checking', name: 'עובר ושב', color: '#3b82f6' },
+          { id: 'investments', name: 'תיק השקעות', color: '#6366f1' },
+        ],
+        balances: { checking: 25000, investments: 95000 },
+      }),
+    });
+
+    const state = await (await fetch(`${baseUrl}/api/state`)).json();
+    const nov = state.netWorthSnapshots.find((s) => s.month === '2026-11');
+    const dec = state.netWorthSnapshots.find((s) => s.month === '2026-12');
+    assert.deepEqual(nov.balances, { checking: 20000, investments: 80000 });
+    assert.deepEqual(dec.balances, { checking: 25000, investments: 95000 });
+  });
+
   it('creates, updates, and deletes a goal', async () => {
     const createRes = await fetch(`${baseUrl}/api/goals`, {
       method: 'POST',

@@ -88,6 +88,7 @@ export default function App() {
   const [showNetWorthModal, setShowNetWorthModal] = useState(false);
   const [showChecklistModal, setShowChecklistModal] = useState(false);
   const [breakdownTab, setBreakdownTab] = useState<'expense' | 'income'>('expense');
+  const [goalsViewMode, setGoalsViewMode] = useState<'bars' | 'chart'>('bars');
   const [editingGoal, setEditingGoal] = useState<Goal | 'new' | null>(null);
 
   useEffect(() => {
@@ -789,28 +790,124 @@ export default function App() {
 
           {/* Goals */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Target className="h-5 w-5 text-indigo-600" />
                 <div>
                   <h3 className="text-base font-bold text-slate-800">המטרות הכלכליות שלי</h3>
-                  <p className="text-xs text-slate-500">התקדמות לעבר היעדים שלך</p>
+                  <p className="text-xs text-slate-500">התקדמות מול ההון העצמי הכולל</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setEditingGoal('new')}
-                className="flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                מטרה חדשה
-              </button>
+              <div className="flex items-center gap-2">
+                {state.goals.length > 0 && (
+                  <div className="flex gap-1 rounded-lg bg-slate-100 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setGoalsViewMode('bars')}
+                      className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                        goalsViewMode === 'bars'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      פסי התקדמות
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGoalsViewMode('chart')}
+                      className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                        goalsViewMode === 'chart'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      גרף צמיחה
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditingGoal('new')}
+                  className="flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  מטרה חדשה
+                </button>
+              </div>
             </div>
 
             {state.goals.length === 0 ? (
-              <div className="py-12 text-center text-sm text-slate-400">
+              <div className="py-10 text-center text-sm text-slate-400">
                 עדיין לא הגדרת מטרות. לחץ על &quot;מטרה חדשה&quot; כדי להוסיף יעד ראשון.
               </div>
+            ) : goalsViewMode === 'chart' ? (
+              (() => {
+                const maxTarget = Math.max(
+                  currentNetWorth,
+                  ...state.goals.map((g) => g.targetAmount),
+                  1,
+                );
+                const chartSnapshots =
+                  sortedSnapshots.length > 0
+                    ? sortedSnapshots.slice(-6)
+                    : [{ month: selectedMonth, balances: {} }];
+                return (
+                  <div className="space-y-3">
+                    <div className="relative flex h-44 items-end gap-3 rounded-xl bg-slate-50 px-3 pb-3 pt-6">
+                      {/* Dashed Goal Target Lines */}
+                      {state.goals.slice(0, 3).map((g, idx) => {
+                        const bottomPct = Math.min(
+                          95,
+                          Math.round((g.targetAmount / maxTarget) * 100),
+                        );
+                        const colors = ['border-amber-500 text-amber-700', 'border-emerald-500 text-emerald-700', 'border-rose-400 text-rose-700'];
+                        return (
+                          <div
+                            key={g.id}
+                            className={`pointer-events-none absolute right-2 left-2 border-t-2 border-dashed ${colors[idx % colors.length]}`}
+                            style={{ bottom: `calc(${bottomPct}% * 0.72 + 24px)` }}
+                          >
+                            <span className="inline-block -translate-y-4 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold shadow-2xs tabular-nums">
+                              {g.title}: {formatILS(g.targetAmount)}
+                            </span>
+                          </div>
+                        );
+                      })}
+
+                      {chartSnapshots.map((snap) => {
+                        const total = state.assetBuckets.reduce(
+                          (sum, b) => sum + ((snap.balances as Record<string, number>)[b.id] ?? 0),
+                          0,
+                        );
+                        const heightPct = Math.max(6, Math.round((total / maxTarget) * 100));
+                        const isSelected = snap.month === selectedMonth;
+                        return (
+                          <div
+                            key={snap.month}
+                            className="relative z-10 flex flex-1 flex-col items-center justify-end gap-1"
+                          >
+                            <span className="text-[10px] font-bold text-slate-700 tabular-nums">
+                              {total >= 1000 ? `${Math.round(total / 1000)}k` : formatILS(total)}
+                            </span>
+                            <div
+                              className={`w-full max-w-10 rounded-t-lg transition-all ${
+                                isSelected ? 'bg-indigo-600' : 'bg-indigo-400'
+                              }`}
+                              style={{ height: `${Math.round(heightPct * 0.72)}%` }}
+                            />
+                            <span className="text-[10px] text-slate-500">
+                              {formatMonthHebrew(snap.month).split(' ')[0]}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      הגרף מציג את צמיחת ההון העצמי שלך מחודש לחודש אל מול קווי היעד של המטרות.
+                    </p>
+                  </div>
+                );
+              })()
             ) : (
               <div className="space-y-3">
                 {state.goals.map((goal) => {
