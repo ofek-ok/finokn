@@ -12,6 +12,7 @@
     "test:api": "node --test server/api.test.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "concurrently": "^9.1.2",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
