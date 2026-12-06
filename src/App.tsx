@@ -56,6 +56,7 @@ import { GoalModal } from './components/GoalModal';
 import { TransactionsView } from './components/TransactionsView';
 import { CashFlowView } from './components/CashFlowView';
 import { ChecklistModal } from './components/ChecklistModal';
+import { NetWorthStockChart } from './components/NetWorthStockChart';
 
 const ALL_CATEGORIES = [
   ...EXPENSE_CATEGORIES,
@@ -841,73 +842,12 @@ export default function App() {
                 עדיין לא הגדרת מטרות. לחץ על &quot;מטרה חדשה&quot; כדי להוסיף יעד ראשון.
               </div>
             ) : goalsViewMode === 'chart' ? (
-              (() => {
-                const maxTarget = Math.max(
-                  currentNetWorth,
-                  ...state.goals.map((g) => g.targetAmount),
-                  1,
-                );
-                const chartSnapshots =
-                  sortedSnapshots.length > 0
-                    ? sortedSnapshots.slice(-6)
-                    : [{ month: selectedMonth, balances: {} }];
-                return (
-                  <div className="space-y-3">
-                    <div className="relative flex h-44 items-end gap-3 rounded-xl bg-slate-50 px-3 pb-3 pt-6">
-                      {/* Dashed Goal Target Lines */}
-                      {state.goals.slice(0, 3).map((g, idx) => {
-                        const bottomPct = Math.min(
-                          95,
-                          Math.round((g.targetAmount / maxTarget) * 100),
-                        );
-                        const colors = ['border-amber-500 text-amber-700', 'border-emerald-500 text-emerald-700', 'border-rose-400 text-rose-700'];
-                        return (
-                          <div
-                            key={g.id}
-                            className={`pointer-events-none absolute right-2 left-2 border-t-2 border-dashed ${colors[idx % colors.length]}`}
-                            style={{ bottom: `calc(${bottomPct}% * 0.72 + 24px)` }}
-                          >
-                            <span className="inline-block -translate-y-4 rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-bold shadow-2xs tabular-nums">
-                              {g.title}: {formatILS(g.targetAmount)}
-                            </span>
-                          </div>
-                        );
-                      })}
-
-                      {chartSnapshots.map((snap) => {
-                        const total = state.assetBuckets.reduce(
-                          (sum, b) => sum + ((snap.balances as Record<string, number>)[b.id] ?? 0),
-                          0,
-                        );
-                        const heightPct = Math.max(6, Math.round((total / maxTarget) * 100));
-                        const isSelected = snap.month === selectedMonth;
-                        return (
-                          <div
-                            key={snap.month}
-                            className="relative z-10 flex flex-1 flex-col items-center justify-end gap-1"
-                          >
-                            <span className="text-[10px] font-bold text-slate-700 tabular-nums">
-                              {total >= 1000 ? `${Math.round(total / 1000)}k` : formatILS(total)}
-                            </span>
-                            <div
-                              className={`w-full max-w-10 rounded-t-lg transition-all ${
-                                isSelected ? 'bg-indigo-600' : 'bg-indigo-400'
-                              }`}
-                              style={{ height: `${Math.round(heightPct * 0.72)}%` }}
-                            />
-                            <span className="text-[10px] text-slate-500">
-                              {formatMonthHebrew(snap.month).split(' ')[0]}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <p className="text-[11px] text-slate-500">
-                      הגרף מציג את צמיחת ההון העצמי שלך מחודש לחודש אל מול קווי היעד של המטרות.
-                    </p>
-                  </div>
-                );
-              })()
+              <NetWorthStockChart
+                snapshots={sortedSnapshots}
+                buckets={state.assetBuckets}
+                goals={state.goals}
+                selectedMonth={selectedMonth}
+              />
             ) : (
               <div className="space-y-3">
                 {state.goals.map((goal) => {
